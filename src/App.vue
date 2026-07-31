@@ -5,6 +5,7 @@ import RegistrationSheet from './components/RegistrationSheet.vue'
 import BottomNavigation from './components/BottomNavigation.vue'
 import HistoryView from './components/HistoryView.vue'
 import type {  LocationData,  TollPassage} from './types/toll'
+import { usePersistence } from './composables/usePersistence'
 
 type Tab = 'register' | 'history' | 'settings'
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error'
@@ -193,70 +194,55 @@ const groupedPassages = computed(() => {
   }))
 })
 
+const { load, save, remove } = usePersistence()
+
 onMounted(() => {
   loadStoredData()
 })
 
-watch(
-  passages,
-  (value) => {
-    localStorage.setItem(
-      STORAGE_PASSAGES_KEY,
-      JSON.stringify(value),
-    )
-  },
-  { deep: true },
-)
-
-watch(
-  settings,
-  (value) => {
-    localStorage.setItem(
-      STORAGE_SETTINGS_KEY,
-      JSON.stringify(value),
-    )
-  },
-  { deep: true },
-)
-
-function loadStoredData() {
-  const storedPassages = localStorage.getItem(
-    STORAGE_PASSAGES_KEY,
+  watch(
+    passages,
+    (value) => {
+      save(STORAGE_PASSAGES_KEY, value)
+    },
+    { deep: true },
   )
 
-  const storedSettings = localStorage.getItem(
-    STORAGE_SETTINGS_KEY,
+  watch(
+    settings,
+    (value) => {
+      save(STORAGE_SETTINGS_KEY, value)
+    },
+    { deep: true },
   )
+
+function loadStoredPassages() {
+  const storedPassages =
+    load<TollPassage[]>(STORAGE_PASSAGES_KEY)
 
   if (storedPassages) {
-    try {
-      passages.value = JSON.parse(storedPassages)
-    } catch (error) {
-      console.error(
-        'Kunne ikke lese lagrede passeringer:',
-        error,
-      )
-    }
+    passages.value = storedPassages
   }
+}
+
+function loadStoredSettings() {
+  const storedSettings =
+    load<AppSettings>(STORAGE_SETTINGS_KEY)
 
   if (storedSettings) {
-    try {
-      const parsedSettings = JSON.parse(storedSettings)
-
-      settings.value = {
-        ...defaultSettings,
-        ...parsedSettings,
-        priceRules:
-          parsedSettings.priceRules ??
-          defaultSettings.priceRules,
-      }
-    } catch (error) {
-      console.error(
-        'Kunne ikke lese lagrede innstillinger:',
-        error,
-      )
+    settings.value = {
+      ...defaultSettings,
+      ...storedSettings,
+      priceRules:
+        storedSettings.priceRules ??
+        defaultSettings.priceRules,
     }
   }
+}
+
+function loadStoredData() {
+  loadStoredPassages()
+  loadStoredSettings()
 }
 
 function beginRegistration() {
